@@ -1,0 +1,124 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  OWNER
+  ADMIN
+  COUNSELOR
+  FACULTY
+  FEEMARKETING
+}
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  DEMO
+  STUDENT
+  LOST
+}
+
+enum PaymentMethod {
+  CASH
+  UPI
+  BANK_TRANSFER
+  CHEQUE
+  OTHER
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String    @unique
+  passwordHash  String
+  role          Role      @default(COUNSELOR)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // Relations
+  leads         Lead[]    @relation("AssignedCounselor")
+  courses       Course[]  @relation("FacultyCourses")
+  paymentsReceived Payment[]
+}
+
+model Course {
+  id          String    @id @default(cuid())
+  name        String
+  code        String    @unique
+  fees        Float
+  description String?
+  
+  // Relations
+  facultyId   String?
+  faculty     User?     @relation("FacultyCourses", fields: [facultyId], references: [id])
+  students    Student[]
+  leads       Lead[]    @relation("InterestedCourse")
+}
+
+model Lead {
+  id          String      @id @default(cuid())
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  
+  name        String
+  email       String?
+  phone       String      @unique // Main deduplication key
+  source      String      @default("Manual")
+  status      LeadStatus  @default(NEW)
+  
+  joinedAt    DateTime?   // For imported leads status tracking or generic "joined" date
+
+  // Relations
+  counselorId String?
+  counselor   User?       @relation("AssignedCounselor", fields: [counselorId], references: [id])
+  
+  interestedCourseId String?
+  interestedCourse   Course? @relation("InterestedCourse", fields: [interestedCourseId], references: [id])
+
+  student     Student?
+  activities  LeadActivity[]
+}
+
+model LeadActivity {
+  id          String   @id @default(cuid())
+  leadId      String
+  lead        Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  type        String   // STATUS_CHANGE, COMMENT, SYNC_LOG, CALL
+  content     String
+  timestamp   DateTime @default(now())
+  
+  // Optional metadata
+  creatorId   String?
+}
+
+model Student {
+  id             String    @id @default(cuid())
+  enrollmentDate DateTime  @default(now())
+  
+  leadId         String    @unique
+  lead           Lead      @relation(fields: [leadId], references: [id])
+  
+  courseId       String
+  course         Course    @relation(fields: [courseId], references: [id])
+  
+  totalFee       Float
+  payments       Payment[]
+}
+
+model Payment {
+  id          String        @id @default(cuid())
+  amount      Float
+  date        DateTime      @default(now())
+  method      PaymentMethod @default(CASH)
+  remarks     String?
+  
+  studentId   String
+  student     Student       @relation(fields: [studentId], references: [id])
+  
+  receivedById String
+  receivedBy   User         @relation(fields: [receivedById], references: [id])
+}
