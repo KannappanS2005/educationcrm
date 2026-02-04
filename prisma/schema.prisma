@@ -7,7 +7,6 @@ datasource db {
 }
 
 enum Role {
-  OWNER
   ADMIN
   COUNSELOR
   FACULTY
@@ -32,6 +31,7 @@ enum PaymentMethod {
 
 model User {
   id            String    @id @default(cuid())
+  username      String    
   name          String?
   email         String    @unique
   passwordHash  String
@@ -42,6 +42,7 @@ model User {
   // Relations
   leads         Lead[]    @relation("AssignedCounselor")
   courses       Course[]  @relation("FacultyCourses")
+  students      Student[] @relation("FacultyStudents")
   paymentsReceived Payment[]
 }
 
@@ -104,6 +105,9 @@ model Student {
   
   courseId       String
   course         Course    @relation(fields: [courseId], references: [id])
+  
+  facultyId      String?
+  faculty        User?     @relation("FacultyStudents", fields: [facultyId], references: [id])
   
   totalFee       Float
   payments       Payment[]

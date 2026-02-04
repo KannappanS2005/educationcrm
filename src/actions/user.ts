@@ -11,7 +11,7 @@ export async function createUser(data: any) {
     const session = await getServerSession(authOptions)
 
     // Auth Check: Only Owner or Admin can create users
-    if (!session?.user || ![Role.OWNER, Role.ADMIN].includes(session.user.role as Role)) {
+    if (!session?.user || session.user.role !== Role.ADMIN) {
         throw new Error("Unauthorized: Only Admins can create users")
     }
 
@@ -22,6 +22,7 @@ export async function createUser(data: any) {
             data: {
                 name: data.name,
                 email: data.email,
+                username: data.email, // Use email as username
                 passwordHash: passwordHash,
                 role: data.role as Role,
             }
@@ -37,7 +38,7 @@ export async function createUser(data: any) {
 
 export async function getUsers() {
     const session = await getServerSession(authOptions)
-    if (!session?.user || ![Role.OWNER, Role.ADMIN].includes(session.user.role as Role)) {
+    if (!session?.user || session.user.role !== Role.ADMIN) {
         return []
     }
 

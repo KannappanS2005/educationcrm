@@ -14,27 +14,48 @@ export const authOptions: NextAuthOptions = {
         CredentialsProvider({
             name: "Credentials",
             credentials: {
+                username: { label: "Username", type: "text" },
                 email: { label: "Email", type: "email" },
-                password: { label: "Password", type: "password" }
+                password: { label: "Password", type: "password" },
+                role: { label: "Role", type: "text" }
             },
             async authorize(credentials) {
-                if (!credentials?.email || !credentials?.password) {
+                console.log('🔐 AUTH: Received credentials:', {
+                    username: credentials?.username,
+                    email: credentials?.email,
+                    role: credentials?.role,
+                    hasPassword: !!credentials?.password
+                })
+
+                if (!credentials?.username || !credentials?.email || !credentials?.password || !credentials?.role) {
+                    console.log('❌ AUTH: Missing required fields')
                     return null
                 }
 
-                const user = await db.user.findUnique({
-                    where: { email: credentials.email }
+                console.log('🔍 AUTH: Searching for user...')
+                const user = await db.user.findFirst({
+                    where: {
+                        username: credentials.username,
+                        email: credentials.email,
+                        role: credentials.role as any
+                    }
                 })
 
                 if (!user) {
+                    console.log('❌ AUTH: User not found')
                     return null
                 }
+
+                console.log('✅ AUTH: User found:', user.name, user.id)
 
                 const isValid = await bcrypt.compare(credentials.password, user.passwordHash)
 
                 if (!isValid) {
+                    console.log('❌ AUTH: Invalid password')
                     return null
                 }
+
+                console.log('✅ AUTH: Login successful!')
 
                 return {
                     id: user.id,

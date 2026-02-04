@@ -12,11 +12,14 @@ export async function fetchSheetRows(spreadsheetId: string): Promise<SheetRow[]>
 
         const sheets = google.sheets({ version: "v4", auth });
 
-        // 2. Read specific range (Assuming Sheet1!A1:Z by default)
-        // We read the first sheet's data
+        // 2. Get the actual sheet name (don't assume "Sheet1")
+        const metadata = await sheets.spreadsheets.get({ spreadsheetId });
+        const firstSheetName = metadata.data.sheets?.[0]?.properties?.title || "Sheet1";
+
+        // 3. Read from the first sheet
         const response = await sheets.spreadsheets.values.get({
             spreadsheetId,
-            range: "Sheet1!A:Z", // Reads all columns/rows
+            range: `${firstSheetName}!A:Z`, // Reads all columns/rows from first sheet
         });
 
         const rows = response.data.values;
@@ -24,7 +27,7 @@ export async function fetchSheetRows(spreadsheetId: string): Promise<SheetRow[]>
             return [];
         }
 
-        // 3. Convert Array of Arrays to Array of Objects
+        // 4. Convert Array of Arrays to Array of Objects
         const headers = rows[0]; // First row is headers
         const data = rows.slice(1); // Rest are data
 
@@ -38,8 +41,8 @@ export async function fetchSheetRows(spreadsheetId: string): Promise<SheetRow[]>
 
         return formattedRows;
 
-    } catch (error) {
+    } catch (error: any) {
         console.error("Google Sheets API Error:", error);
-        throw new Error("Failed to fetch rows from Google Sheets");
+        throw new Error(error.message || "Failed to fetch rows from Google Sheets");
     }
 }

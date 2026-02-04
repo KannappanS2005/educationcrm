@@ -40,13 +40,25 @@ export async function syncLeads(rows: SheetRow[], performedByUserId?: string): P
             const name = row.Name || "Unknown";
             const source = row.Source || "Import";
 
-            // Match Course
+            // Match Course - improved matching for Google Form values
             let courseId = undefined;
             if (row["Course Interest"]) {
-                const match = courses.find(c =>
-                    c.name.toLowerCase().includes(row["Course Interest"]!.toLowerCase()) ||
-                    c.code.toLowerCase() === row["Course Interest"]!.toLowerCase()
+                const courseInterest = row["Course Interest"].trim();
+
+                // Try exact match first (case-insensitive)
+                let match = courses.find(c =>
+                    c.name.toLowerCase() === courseInterest.toLowerCase() ||
+                    c.code.toLowerCase() === courseInterest.toLowerCase()
                 );
+
+                // If no exact match, try partial match
+                if (!match) {
+                    match = courses.find(c =>
+                        c.name.toLowerCase().includes(courseInterest.toLowerCase()) ||
+                        courseInterest.toLowerCase().includes(c.name.toLowerCase())
+                    );
+                }
+
                 if (match) courseId = match.id;
             }
 

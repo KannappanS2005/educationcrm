@@ -4,45 +4,41 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { cn } from "@/lib/utils"
 import {
-    Briefcase,
     Users,
     GraduationCap,
-    Settings,
-    CreditCard,
     BarChart,
-    FileSpreadsheet,
+    Calendar,
+    StickyNote,
+    BookOpen,
+    UserCog,
     LogOut
 } from "lucide-react"
 import { signOut, useSession } from "next-auth/react"
 
 const roleMenus = {
-    OWNER: [
-        { name: "Overview", href: "/dashboard", icon: BarChart },
-        { name: "Leads", href: "/dashboard/leads", icon: Users },
-        { name: "Students", href: "/dashboard/students", icon: GraduationCap },
-        { name: "Payments", href: "/dashboard/payments", icon: CreditCard },
-        { name: "Sync", href: "/dashboard/sync", icon: FileSpreadsheet },
-        { name: "Staff", href: "/dashboard/users", icon: Briefcase },
-    ],
     ADMIN: [
         { name: "Overview", href: "/dashboard", icon: BarChart },
         { name: "Leads", href: "/dashboard/leads", icon: Users },
         { name: "Students", href: "/dashboard/students", icon: GraduationCap },
-        { name: "Payments", href: "/dashboard/payments", icon: CreditCard },
-        { name: "Sync", href: "/dashboard/sync", icon: FileSpreadsheet },
-        { name: "Staff", href: "/dashboard/users", icon: Briefcase },
+        { name: "Courses", href: "/dashboard/courses", icon: BookOpen },
+        { name: "Users", href: "/dashboard/users", icon: UserCog },
+        { name: "Calendar", href: "/dashboard/calendar", icon: Calendar },
+        { name: "Notes", href: "/dashboard/notes", icon: StickyNote },
     ],
     COUNSELOR: [
         { name: "My Pipeline", href: "/dashboard", icon: BarChart },
         { name: "Leads", href: "/dashboard/leads", icon: Users },
         { name: "My Students", href: "/dashboard/students", icon: GraduationCap },
+        { name: "Calendar", href: "/dashboard/calendar", icon: Calendar },
+        { name: "Notes", href: "/dashboard/notes", icon: StickyNote },
     ],
     FACULTY: [
         { name: "My Courses", href: "/dashboard", icon: GraduationCap },
         { name: "Students", href: "/dashboard/students", icon: Users },
+        { name: "Calendar", href: "/dashboard/calendar", icon: Calendar },
     ],
     FEEMARKETING: [
-        { name: "Fee Overview", href: "/dashboard", icon: CreditCard },
+        { name: "Overview", href: "/dashboard", icon: BarChart },
         { name: "Students", href: "/dashboard/students", icon: GraduationCap },
         { name: "Leads", href: "/dashboard/leads", icon: Users },
     ],
@@ -58,9 +54,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     const menu = roleMenus[userRole] || []
 
     return (
-        <div className="flex min-h-screen bg-gray-50 dark:bg-gray-900">
+        <div className="flex min-h-screen bg-gray-50">
             {/* Sidebar */}
-            <aside className="w-64 bg-white dark:bg-gray-800 border-r border-gray-200 dark:border-gray-700 hidden md:flex flex-col">
+            <aside className="w-64 bg-white border-r border-gray-200 hidden md:flex flex-col">
                 <div className="p-6">
                     <h1 className="text-xl font-bold text-primary tracking-tight">EduFlow CRM</h1>
                     <p className="text-xs text-muted-foreground mt-1">Role: {userRole}</p>

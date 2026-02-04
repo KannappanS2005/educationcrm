@@ -8,7 +8,8 @@ import { revalidatePath } from "next/cache"
 
 export async function convertLeadToStudent(leadId: string, totalFee: number, courseId: string) {
     const session = await getServerSession(authOptions)
-    if (!session?.user || ![Role.OWNER, Role.ADMIN, Role.COUNSELOR].includes(session.user.role as Role)) {
+    const userRole = session?.user?.role as Role
+    if (!session?.user || (userRole !== Role.ADMIN && userRole !== Role.COUNSELOR)) {
         throw new Error("Unauthorized")
     }
 

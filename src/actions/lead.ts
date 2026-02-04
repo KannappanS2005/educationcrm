@@ -18,7 +18,7 @@ async function checkAuth(allowedRoles?: Role[]) {
 }
 
 export async function createLead(data: any) {
-    const user = await checkAuth([Role.OWNER, Role.ADMIN, Role.COUNSELOR, Role.FEEMARKETING])
+    const user = await checkAuth([Role.ADMIN, Role.COUNSELOR, Role.FEEMARKETING])
 
     try {
         const lead = await db.lead.create({
@@ -27,9 +27,8 @@ export async function createLead(data: any) {
                 email: data.email,
                 phone: data.phone,
                 status: LeadStatus.NEW,
-                source: "Manual",
+                source: data.source || "DIRECT",
                 interestedCourseId: data.courseId,
-                counselorId: data.counselorId || (user.role === Role.COUNSELOR ? user.id : undefined),
                 joinedAt: new Date(),
                 activities: {
                     create: {
@@ -40,7 +39,7 @@ export async function createLead(data: any) {
                 }
             }
         })
-        revalidatePath("/dashboard")
+        revalidatePath("/dashboard/leads")
         return { success: true, lead }
     } catch (error) {
         console.error("Create Lead Error", error)
@@ -49,7 +48,7 @@ export async function createLead(data: any) {
 }
 
 export async function updateLeadStatus(leadId: string, newStatus: LeadStatus) {
-    const user = await checkAuth([Role.OWNER, Role.ADMIN, Role.COUNSELOR])
+    const user = await checkAuth([Role.ADMIN, Role.COUNSELOR])
 
     try {
         await db.$transaction(async (tx) => {
@@ -69,7 +68,7 @@ export async function updateLeadStatus(leadId: string, newStatus: LeadStatus) {
                 }
             })
         })
-        revalidatePath("/dashboard")
+        revalidatePath("/dashboard/leads")
         return { success: true }
     } catch (error) {
         return { success: false, error: "Failed to update status" }
@@ -104,4 +103,44 @@ export async function getLeads(filters?: any) {
             counselor: { select: { name: true } }
         }
     })
+}
+
+export async function syncLeadsFromSheet() {
+    const user = await checkAuth([Role.ADMIN])
+
+    try {
+        // Import the sync services
+        const { fetchSheetRows } = await import("@/services/sheets-reader")
+        const { syncLeads } = await import("@/services/sync-service")
+
+        // Get spreadsheet ID from environment variable
+        const spreadsheetId = process.env.GOOGLE_SHEET_ID
+        if (!spreadsheetId) {
+            return {
+                success: false,
+                error: "Google Sheet ID not configured. Please set GOOGLE_SHEET_ID in your .env file"
+            }
+        }
+
+        // Fetch rows from Google Sheets
+        const rows = await fetchSheetRows(spreadsheetId)
+
+        // Sync the leads
+        const result = await syncLeads(rows, user.id)
+
+        revalidatePath("/dashboard/leads")
+        return {
+            success: true,
+            added: result.added,
+            duplicates: result.duplicates,
+            total: result.total,
+            errors: result.errors
+        }
+    } catch (error: any) {
+        console.error("Sync Error", error)
+        return {
+            success: false,
+            error: error.message || "Failed to sync leads from Google Sheets"
+        }
+    }
 }

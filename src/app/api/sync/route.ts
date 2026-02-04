@@ -11,7 +11,12 @@ export async function POST() {
         const result = await syncLeads(rows, undefined); // System triggered
 
         return NextResponse.json({ success: true, result });
-    } catch (error) {
-        return NextResponse.json({ success: false, error: "Sync Failed" }, { status: 500 });
+    } catch (error: any) {
+        console.error("SYNC API ERROR DETAILED:", error);
+        return NextResponse.json({
+            success: false,
+            error: error.message || "Sync Failed",
+            details: JSON.stringify(error)
+        }, { status: 500 });
     }
 }
