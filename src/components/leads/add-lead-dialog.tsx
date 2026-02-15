@@ -17,7 +17,7 @@ export function AddLeadDialog({ open, onOpenChange, courses, onSubmit }: AddLead
         email: "",
         phone: "",
         courseId: "",
-        source: "DIRECT",
+        source: "Direct",
     })
 
     const handleSubmit = async (e: React.FormEvent) => {
@@ -31,7 +31,7 @@ export function AddLeadDialog({ open, onOpenChange, courses, onSubmit }: AddLead
                 email: "",
                 phone: "",
                 courseId: "",
-                source: "DIRECT",
+                source: "Direct",
             })
             onOpenChange(false)
         } catch (error) {
@@ -107,13 +107,13 @@ export function AddLeadDialog({ open, onOpenChange, courses, onSubmit }: AddLead
                         <select
                             value={formData.source}
                             onChange={(e) => setFormData({ ...formData, source: e.target.value })}
-                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+                            className="w-full border rounded px-3 py-2"
                         >
-                            <option value="DIRECT">Direct</option>
-                            <option value="GOOGLE_FORM">Google Form</option>
-                            <option value="REFERRAL">Referral</option>
-                            <option value="WEBSITE">Website</option>
-                            <option value="SOCIAL_MEDIA">Social Media</option>
+                            <option value="Direct">Direct</option>
+                            <option value="Referral">Referral</option>
+                            <option value="Social Media">Social Media</option>
+                            <option value="Poster">Poster</option>
+                            <option value="Website">Website</option>
                         </select>
                     </div>
 
@@ -121,14 +121,14 @@ export function AddLeadDialog({ open, onOpenChange, courses, onSubmit }: AddLead
                         <button
                             type="button"
                             onClick={() => onOpenChange(false)}
-                            className="flex-1 px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+                            className="flex-1 px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors text-gray-700 font-medium"
                         >
                             Cancel
                         </button>
                         <button
                             type="submit"
                             disabled={loading}
-                            className="flex-1 px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors disabled:opacity-50"
+                            className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 font-medium"
                         >
                             {loading ? "Adding..." : "Add Lead"}
                         </button>

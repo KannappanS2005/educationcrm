@@ -6,7 +6,7 @@ import { getServerSession } from "next-auth"
 import { Role, PaymentMethod } from "@prisma/client"
 import { revalidatePath } from "next/cache"
 
-export async function recordPayment(studentId: string, amount: number, method: PaymentMethod, remarks?: string) {
+export async function recordPayment(studentId: string, amount: number, method: PaymentMethod, remarks?: string, nextPaymentDate?: Date) {
     const session = await getServerSession(authOptions)
     const userRole = session?.user?.role as Role
     if (!session?.user || (userRole !== Role.ADMIN && userRole !== Role.FEEMARKETING)) {
@@ -14,15 +14,21 @@ export async function recordPayment(studentId: string, amount: number, method: P
     }
 
     try {
-        await db.payment.create({
-            data: {
-                studentId,
-                amount,
-                method,
-                remarks,
-                receivedById: session.user.id
-            }
-        })
+        await db.$transaction([
+            db.payment.create({
+                data: {
+                    studentId,
+                    amount,
+                    method,
+                    remarks,
+                    receivedById: session.user.id
+                }
+            }),
+            db.student.update({
+                where: { id: studentId },
+                data: { nextPaymentDate }
+            })
+        ])
 
         revalidatePath("/dashboard")
         return { success: true }
@@ -43,4 +49,27 @@ export async function getStudentPayments(studentId: string) {
             receivedBy: { select: { name: true } }
         }
     })
+}
+
+export async function reschedulePayment(studentId: string, nextPaymentDate: Date, remarks?: string) {
+    const session = await getServerSession(authOptions)
+    const userRole = session?.user?.role as Role
+    if (!session?.user || (userRole !== Role.ADMIN && userRole !== Role.FEEMARKETING)) {
+        throw new Error("Unauthorized")
+    }
+
+    try {
+        await db.student.update({
+            where: { id: studentId },
+            data: { nextPaymentDate }
+        })
+
+        // Optional: Log activity or note if needed, but for now just update date.
+
+        revalidatePath("/dashboard")
+        return { success: true }
+    } catch (error) {
+        console.error("Reschedule Error", error)
+        return { success: false, error: "Failed to reschedule payment" }
+    }
 }

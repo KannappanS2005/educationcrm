@@ -12,13 +12,32 @@ export default async function LeadsPage() {
 
     // Fetch leads based on role
     const whereClause: any = {}
-    if (userRole === Role.COUNSELOR) {
-        whereClause.counselorId = session.user.id
+
+    if (userRole === Role.ADMIN) {
+        // Admin sees ONLY NEW leads (for manual counselor assignment)
+        whereClause.status = 'NEW'
+    } else if (userRole === Role.COUNSELOR) {
+        // Counselor sees their assigned leads OR unassigned NEW leads
+        whereClause.OR = [
+            { counselorId: session.user.id },
+            { counselorId: null, status: 'NEW' }
+        ]
+        whereClause.status = {
+            not: 'STUDENT'
+        }
+    } else {
+        // Other roles see all non-STUDENT leads
+        whereClause.status = {
+            not: 'STUDENT'
+        }
     }
 
     const leads = await db.lead.findMany({
         where: whereClause,
-        orderBy: { createdAt: 'desc' },
+        orderBy: [
+            { counselorId: { sort: 'asc', nulls: 'first' } },
+            { createdAt: 'desc' }
+        ],
         include: {
             interestedCourse: {
                 select: {
@@ -55,11 +74,23 @@ export default async function LeadsPage() {
         }
     }) : []
 
+    // Fetch faculties for demo assignment
+    const faculties = await db.user.findMany({
+        where: {
+            role: Role.FACULTY
+        },
+        select: {
+            id: true,
+            name: true
+        }
+    })
+
     return (
         <LeadsClient
             initialLeads={leads as any}
             courses={courses}
             counselors={counselors as any}
+            faculties={faculties as any}
         />
     )
 }

@@ -26,4 +26,20 @@ const AvatarFallback = React.forwardRef<
 ))
 AvatarFallback.displayName = "AvatarFallback"
 
-export { Avatar, AvatarFallback }
+const AvatarImage = React.forwardRef<
+  HTMLImageElement,
+  React.ImgHTMLAttributes<HTMLImageElement>
+>(({ className, src, ...props }, ref) => {
+  if (!src) return null
+  return (
+    <img
+      ref={ref}
+      src={src}
+      className={`aspect-square h-full w-full object-cover ${className}`}
+      {...props}
+    />
+  )
+})
+AvatarImage.displayName = "AvatarImage"
+
+export { Avatar, AvatarImage, AvatarFallback }

@@ -1,18 +1,22 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 
 interface BarChartProps {
-    data: Array<{ label: string; value: number; max?: number }>
+    data: Array<{ label: string; value: number; max?: number; formattedValue?: string }>
     title: string
+    description?: string
     valueLabel?: string
 }
 
-export function SimpleBarChart({ data, title, valueLabel = "" }: BarChartProps) {
+export function SimpleBarChart({ data, title, description, valueLabel = "" }: BarChartProps) {
     const maxValue = Math.max(...data.map(d => d.value), 1)
 
     return (
         <Card className="shadow-lg">
-            <CardHeader>
+            <CardHeader className="pb-2">
                 <CardTitle className="text-lg">{title}</CardTitle>
+                {description && (
+                    <p className="text-xs text-muted-foreground font-medium">{description}</p>
+                )}
             </CardHeader>
             <CardContent className="space-y-4">
                 {data.map((item, index) => (
@@ -20,7 +24,7 @@ export function SimpleBarChart({ data, title, valueLabel = "" }: BarChartProps) 
                         <div className="flex justify-between text-sm">
                             <span className="font-medium">{item.label}</span>
                             <span className="text-muted-foreground">
-                                {item.value} {valueLabel}
+                                {item.formattedValue || item.value} {valueLabel}
                             </span>
                         </div>
                         <div className="w-full bg-gray-200 rounded-full h-2.5">

@@ -1,4 +1,6 @@
 import { PrismaClient } from "@prisma/client"
+// Force internal rebuild
+// Force internal rebuild to pick up new schema
 import { Pool } from "pg"
 import { PrismaPg } from "@prisma/adapter-pg"
 

@@ -28,7 +28,8 @@ export async function fetchSheetRows(spreadsheetId: string): Promise<SheetRow[]>
         }
 
         // 4. Convert Array of Arrays to Array of Objects
-        const headers = rows[0]; // First row is headers
+        // IMPORTANT: Trim header names to handle trailing/leading spaces
+        const headers = rows[0].map((h: string) => h.trim()); // First row is headers
         const data = rows.slice(1); // Rest are data
 
         const formattedRows: SheetRow[] = data.map((row) => {

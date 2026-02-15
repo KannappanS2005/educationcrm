@@ -57,6 +57,12 @@ export const authOptions: NextAuthOptions = {
 
                 console.log('✅ AUTH: Login successful!')
 
+                // Update last login time
+                await db.user.update({
+                    where: { id: user.id },
+                    data: { lastLoginAt: new Date() }
+                })
+
                 return {
                     id: user.id,
                     email: user.email,

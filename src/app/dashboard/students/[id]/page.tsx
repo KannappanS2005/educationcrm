@@ -8,9 +8,10 @@ import { ArrowLeft, CreditCard, DollarSign } from "lucide-react"
 import Link from "next/link"
 import { PaymentDialog } from "@/components/students/payment-dialog"
 
-export default async function StudentDetailPage({ params }: { params: { id: string } }) {
+export default async function StudentDetailPage({ params }: { params: Promise<{ id: string }> }) {
+    const { id } = await params
     const student = await db.student.findUnique({
-        where: { id: params.id },
+        where: { id },
         include: {
             lead: { include: { counselor: true } },
             course: true,

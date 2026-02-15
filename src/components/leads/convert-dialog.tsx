@@ -12,15 +12,41 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { useState, useTransition } from "react"
+import { useState, useTransition, useEffect } from "react"
 import { convertLeadToStudent } from "@/actions/student"
 import { useRouter } from "next/navigation"
 
-export function ConvertDialog({ lead }: { lead: any }) {
-    const [open, setOpen] = useState(false)
-    const [fee, setFee] = useState(lead.interestedCourse?.fees || 0)
+interface ConvertDialogProps {
+    lead: (any & {
+        interestedCourse?: {
+            name: string
+            fees: number
+        } | null
+    }) | null
+    open?: boolean
+    onOpenChange?: (open: boolean) => void
+    trigger?: React.ReactNode
+}
+
+export function ConvertDialog({ lead, open: controlledOpen, onOpenChange: setControlledOpen, trigger }: ConvertDialogProps) {
+    const [internalOpen, setInternalOpen] = useState(false)
+    const [fee, setFee] = useState(0)
     const [isPending, startTransition] = useTransition()
-    const router = useRouter()
+
+    const isControlled = controlledOpen !== undefined
+    const open = isControlled ? controlledOpen : internalOpen
+    const setOpen = isControlled ? setControlledOpen : setInternalOpen
+
+    // Update fee when lead changes
+    useEffect(() => {
+        if (lead?.interestedCourse?.fees) {
+            setFee(lead.interestedCourse.fees)
+        } else {
+            setFee(0)
+        }
+    }, [lead?.id, lead?.interestedCourse?.fees])
+
+    if (!lead) return null
 
     const handleConvert = () => {
         if (!lead.interestedCourseId) {
@@ -31,7 +57,7 @@ export function ConvertDialog({ lead }: { lead: any }) {
         startTransition(async () => {
             const res = await convertLeadToStudent(lead.id, Number(fee), lead.interestedCourseId)
             if (res.success) {
-                setOpen(false)
+                setOpen?.(false)
                 // Redirect will happen or revalidate
             } else {
                 alert("Error converting")
@@ -41,10 +67,17 @@ export function ConvertDialog({ lead }: { lead: any }) {
 
     return (
         <Dialog open={open} onOpenChange={setOpen}>
-            <DialogTrigger asChild>
-                <Button>Convert to Student</Button>
-            </DialogTrigger>
-            <DialogContent className="sm:max-w-[425px]">
+            {trigger && (
+                <DialogTrigger asChild>
+                    {trigger}
+                </DialogTrigger>
+            )}
+            {!trigger && !isControlled && (
+                <DialogTrigger asChild>
+                    <Button>Convert to Student</Button>
+                </DialogTrigger>
+            )}
+            <DialogContent className="sm:max-w-[425px] bg-white">
                 <DialogHeader>
                     <DialogTitle>Convert to Student</DialogTitle>
                     <DialogDescription>

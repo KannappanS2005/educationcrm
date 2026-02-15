@@ -12,6 +12,8 @@
   body {
     min-height: 100vh;
     font-feature-settings: "rlig" 1, "calt" 1;
+    background-color: white;
+    color: theme(--color-gray-950);
   }
 }
 
@@ -19,55 +21,103 @@
 
   /* Animated gradient background */
   .gradient-bg {
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-    background-size: 200% 200%;
-    animation: gradientShift 8s ease infinite;
+    background: linear-gradient(-45deg, #ee7752, #e73c7e, #23a6d5, #23d5ab);
+    background-size: 400% 400%;
+    animation: gradientShift 15s ease infinite;
   }
 
   @keyframes gradientShift {
-
-    0%,
-    100% {
+    0% {
       background-position: 0% 50%;
     }
 
     50% {
       background-position: 100% 50%;
     }
+
+    100% {
+      background-position: 0% 50%;
+    }
   }
 
   /* Glass morphism effect */
   .glass {
-    background: rgba(255, 255, 255, 0.7);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
-    border: 1px solid rgba(255, 255, 255, 0.3);
+    background: rgba(255, 255, 255, 0.4);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.07);
   }
 
   .dark .glass {
-    background: rgba(15, 23, 42, 0.7);
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(15, 23, 42, 0.4);
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3);
+  }
+
+  /* Vibrant Gradient Text */
+  .text-gradient {
+    background: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 50%, #ec4899 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
   }
 
   /* Hover lift animation */
   .hover-lift {
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
   }
 
   .hover-lift:hover {
-    transform: translateY(-4px);
-    box-shadow: 0 12px 24px -10px rgba(0, 0, 0, 0.15);
+    transform: translateY(-8px) scale(1.02);
+    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+  }
+
+  /* Floating animation */
+  .animate-float {
+    animation: floating 3s ease-in-out infinite;
+  }
+
+  @keyframes floating {
+    0% {
+      transform: translateY(0px);
+    }
+
+    50% {
+      transform: translateY(-10px);
+    }
+
+    100% {
+      transform: translateY(0px);
+    }
+  }
+
+  /* Shimmer effect */
+  .shimmer {
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.4), transparent);
+    background-size: 200% 100%;
+    animation: shimmer 2s infinite;
+  }
+
+  @keyframes shimmer {
+    0% {
+      background-position: -200% 0;
+    }
+
+    100% {
+      background-position: 200% 0;
+    }
   }
 
   /* Fade in animation */
   .fade-in {
-    animation: fadeIn 0.5s ease-in;
+    animation: fadeIn 0.6s cubic-bezier(0.4, 0, 0.2, 1);
   }
 
   @keyframes fadeIn {
     from {
       opacity: 0;
-      transform: translateY(10px);
+      transform: translateY(20px);
     }
 
     to {
@@ -76,84 +126,74 @@
     }
   }
 
-  /* Status badge colors */
+  /* Status badge colors - more vibrant */
+  .status-badge {
+    @apply px-3 py-1 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all duration-300;
+  }
+
   .status-new {
-    background-color: rgb(219 234 254);
-    color: rgb(29 78 216);
+    background-color: #dbeafe;
+    color: #1e40af;
+    border: 1px solid #bfdbfe;
   }
 
   .dark .status-new {
-    background-color: rgb(30 58 138 / 0.3);
-    color: rgb(96 165 250);
+    background-color: rgba(30, 58, 138, 0.3);
+    color: #93c5fd;
+    border: 1px solid rgba(30, 58, 138, 0.5);
   }
 
   .status-contacted {
-    background-color: rgb(243 232 255);
-    color: rgb(107 33 168);
-  }
-
-  .dark .status-contacted {
-    background-color: rgb(88 28 135 / 0.3);
-    color: rgb(192 132 252);
+    background-color: #f3e8ff;
+    color: #6b21a8;
+    border: 1px solid #e9d5ff;
   }
 
   .status-demo {
-    background-color: rgb(254 243 199);
-    color: rgb(180 83 9);
-  }
-
-  .dark .status-demo {
-    background-color: rgb(120 53 15 / 0.3);
-    color: rgb(251 191 36);
+    background-color: #fef3c7;
+    color: #92400e;
+    border: 1px solid #fde68a;
   }
 
   .status-student {
-    background-color: rgb(220 252 231);
-    color: rgb(21 128 61);
-  }
-
-  .dark .status-student {
-    background-color: rgb(20 83 45 / 0.3);
-    color: rgb(134 239 172);
+    background-color: #dcfce7;
+    color: #166534;
+    border: 1px solid #bbf7d0;
   }
 
   .status-lost {
-    background-color: rgb(254 226 226);
-    color: rgb(185 28 28);
+    background-color: #fee2e2;
+    color: #991b1b;
+    border: 1px solid #fecaca;
   }
 
-  .dark .status-lost {
-    background-color: rgb(127 29 29 / 0.3);
-    color: rgb(252 165 165);
-  }
-
-  /* Stat card gradient backgrounds */
+  /* Stat card gradient backgrounds - enhanced */
   .stat-gradient-blue {
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
   }
 
   .stat-gradient-green {
-    background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
   }
 
   .stat-gradient-purple {
-    background: linear-gradient(135deg, #a8c0ff 0%, #3f2b96 100%);
+    background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%);
   }
 
   .stat-gradient-orange {
-    background: linear-gradient(135deg, #fa709a 0%, #fee140 100%);
+    background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
   }
 
   .stat-gradient-red {
-    background: linear-gradient(135deg, #eb3349 0%, #f45c43 100%);
+    background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
   }
 
   .stat-gradient-indigo {
-    background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+    background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
   }
 
   .stat-gradient-cyan {
-    background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%);
+    background: linear-gradient(135deg, #06b6d4 0%, #0891b2 100%);
   }
 }
 
@@ -177,6 +217,32 @@
   border-radius: 4px;
 }
 
-::-webkit-scrollbar-thumb:hover {
-  background: rgb(59 130 246);
+
+@media print {
+  aside {
+    display: none !important;
+  }
+
+  main {
+    margin: 0 !important;
+    padding: 0.5cm !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    overflow: visible !important;
+    max-height: none !important;
+  }
+
+  body {
+    background: white !important;
+  }
+
+  /* Ensure the report content takes full width */
+  #report-content {
+    width: 100% !important;
+    margin: 0 !important;
+  }
+
+  .print\:hidden {
+    display: none !important;
+  }
 }

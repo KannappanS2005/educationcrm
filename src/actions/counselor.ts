@@ -8,7 +8,12 @@ import { revalidatePath } from "next/cache"
 
 export async function assignCounselorToLead(leadId: string, counselorId: string) {
     const session = await getServerSession(authOptions)
-    if (!session?.user || session.user.role !== Role.ADMIN) {
+    // If not admin, check if it's a counselor assigning to themselves
+    const isCounselorSelfAssign =
+        session?.user?.role === Role.COUNSELOR &&
+        session?.user?.id === counselorId;
+
+    if (!session?.user || (session.user.role !== Role.ADMIN && !isCounselorSelfAssign)) {
         throw new Error("Unauthorized")
     }
 

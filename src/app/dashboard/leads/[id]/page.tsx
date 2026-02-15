@@ -17,8 +17,7 @@ export default async function LeadDetailPage({ params }: { params: { id: string 
             interestedCourse: true,
             student: true,
             activities: {
-                orderBy: { timestamp: 'desc' },
-                include: { creator: true } // Assuming creator relation exists or handled
+                orderBy: { timestamp: 'desc' }
             }
         }
     })

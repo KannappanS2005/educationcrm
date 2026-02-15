@@ -1,187 +1,240 @@
-"use client"
+import { getServerSession } from "next-auth"
+import { authOptions } from "@/lib/auth"
+import { db } from "@/lib/db"
+import { CalendarClient } from "@/components/calendar/calendar-client"
 
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
-import { Calendar as CalendarIcon, Clock, Users } from "lucide-react"
-import { useState } from "react"
+export const dynamic = 'force-dynamic'
 
-// Mock data for demonstration
-const upcomingEvents = [
-    {
-        id: 1,
-        title: "Demo Session - Web Development",
-        date: "2026-02-05",
-        time: "10:00 AM",
-        type: "Demo",
-        attendees: 5,
-        counselor: "John Doe",
-    },
-    {
-        id: 2,
-        title: "Follow-up Call - Data Science Leads",
-        date: "2026-02-05",
-        time: "2:00 PM",
-        type: "Follow-up",
-        attendees: 3,
-        counselor: "Jane Smith",
-    },
-    {
-        id: 3,
-        title: "Course Orientation - Python Batch",
-        date: "2026-02-06",
-        time: "11:00 AM",
-        type: "Orientation",
-        attendees: 12,
-        counselor: "Admin",
-    },
-    {
-        id: 4,
-        title: "Parent Meeting - MBA Program",
-        date: "2026-02-07",
-        time: "3:00 PM",
-        type: "Meeting",
-        attendees: 2,
-        counselor: "Sarah Johnson",
-    },
-]
+export default async function CalendarPage() {
+    const session = await getServerSession(authOptions)
+    if (!session?.user) return null
 
-export default function CalendarPage() {
-    const [selectedDate, setSelectedDate] = useState(new Date())
+    const role = session.user.role
 
-    const getEventTypeColor = (type: string) => {
-        switch (type) {
-            case "Demo":
-                return "bg-blue-100 text-blue-800"
-            case "Follow-up":
-                return "bg-yellow-100 text-yellow-800"
-            case "Orientation":
-                return "bg-green-100 text-green-800"
-            case "Meeting":
-                return "bg-purple-100 text-purple-800"
-            default:
-                return "bg-gray-100 text-gray-800"
-        }
-    }
+    const [students, newLeads, demoLeads, lostLeads, leadFollowUps, feeFollowUps, payments, tests, batches, batchSessions] = await Promise.all([
+        // 1. Enrollments (Converted)
+        db.student.findMany({
+            take: 100,
+            where: role === 'FACULTY' ? { course: { facultyId: session.user.id } } : {},
+            orderBy: { enrollmentDate: 'desc' },
+            include: {
+                lead: { select: { name: true } },
+                course: { select: { name: true, code: true } }
+            }
+        }),
+        // 2. New Leads
+        (role === 'COUNSELOR' || role === 'ADMIN') ? db.lead.findMany({
+            take: 100,
+            where: { status: 'NEW' },
+            orderBy: { createdAt: 'desc' },
+            select: { id: true, name: true, createdAt: true, source: true, phone: true }
+        }) : Promise.resolve([]),
+        // 3. Demo Scheduled
+        (role === 'COUNSELOR' || role === 'ADMIN' || role === 'FACULTY') ? db.lead.findMany({
+            take: 100,
+            where: role === 'FACULTY'
+                ? { status: 'DEMO', interestedCourse: { facultyId: session.user.id } }
+                : { status: 'DEMO' },
+            orderBy: { updatedAt: 'desc' },
+            include: { interestedCourse: { include: { faculty: { select: { name: true } } } } }
+        }) : Promise.resolve([]),
+        // 4. Lost Leads
+        (role === 'COUNSELOR' || role === 'ADMIN') ? db.lead.findMany({
+            take: 100,
+            where: { status: 'LOST' },
+            orderBy: { updatedAt: 'desc' },
+            select: { id: true, name: true, updatedAt: true, phone: true }
+        }) : Promise.resolve([]),
+        // 5. Lead Follow-ups (Counselor + Admin)
+        (role === 'COUNSELOR' || role === 'ADMIN') ? db.lead.findMany({
+            take: 100,
+            where: {
+                nextFollowUp: { not: null },
+                status: { notIn: ['DEMO', 'STUDENT', 'LOST'] }
+            },
+            orderBy: { nextFollowUp: 'asc' },
+            select: { id: true, name: true, nextFollowUp: true, status: true, phone: true }
+        }) : Promise.resolve([]),
+        // 6. Fee Follow-ups (Fee Marketer + Admin)
+        (role === 'FEEMARKETING' || role === 'ADMIN') ? db.student.findMany({
+            where: {
+                ...(role === 'FEEMARKETING' ? { feeMarketerId: session.user.id } : {}), // Admin sees all
+                nextPaymentDate: { not: null }
+            },
+            select: {
+                id: true,
+                nextPaymentDate: true,
+                lead: { select: { name: true, phone: true } },
+                course: { select: { name: true } },
+                totalFee: true,
+                payments: { select: { amount: true } }
+            }
+        }).then(students => students.map(s => ({
+            id: s.id,
+            name: s.lead.name,
+            nextFollowUp: s.nextPaymentDate,
+            status: 'FEE_FOLLOWUP',
+            phone: s.lead.phone,
+            balance: s.totalFee - s.payments.reduce((acc, p) => acc + p.amount, 0),
+            courseName: s.course.name
+        }))) : Promise.resolve([]),
+        // 7. Payments
+        (role === 'FEEMARKETING' || role === 'ADMIN') ? db.payment.findMany({
+            take: 100,
+            orderBy: { date: 'desc' },
+            include: {
+                student: {
+                    include: {
+                        lead: { select: { name: true } },
+                        course: { select: { code: true } },
+                        payments: true
+                    }
+                }
+            }
+        }) : Promise.resolve([]),
+        // 8. Tests
+        (role === 'FACULTY' || role === 'ADMIN') ? db.test.findMany({
+            where: role === 'FACULTY' ? {
+                batch: { course: { facultyId: session.user.id } }
+            } : {},
+            include: {
+                batch: {
+                    include: { course: true }
+                }
+            },
+            orderBy: { date: 'asc' }
+        }) : Promise.resolve([]),
+        // 9. Batches
+        (role === 'FACULTY' || role === 'ADMIN') ? db.batch.findMany({
+            where: role === 'FACULTY' ? {
+                OR: [
+                    { facultyId: session.user.id },
+                    { course: { facultyId: session.user.id } }
+                ]
+            } : {},
+            include: { course: true },
+            orderBy: { startDate: 'asc' }
+        }) : Promise.resolve([]),
+        // 10. Batch Sessions
+        (role === 'FACULTY' || role === 'ADMIN') ? db.batchSession.findMany({
+            where: role === 'FACULTY' ? {
+                batch: {
+                    OR: [
+                        { facultyId: session.user.id },
+                        { course: { facultyId: session.user.id } }
+                    ]
+                }
+            } : {},
+            include: { batch: true },
+            orderBy: { date: 'desc' },
+            take: 100
+        }) : Promise.resolve([])
+    ])
 
-    return (
-        <div className="space-y-6">
-            {/* Header */}
-            <div className="flex justify-between items-center">
-                <div>
-                    <h1 className="text-3xl font-bold">Calendar</h1>
-                    <p className="text-muted-foreground mt-1">
-                        Schedule and manage events, demos, and meetings
-                    </p>
-                </div>
-                <Badge variant="outline" className="text-lg px-4 py-2">
-                    {upcomingEvents.length} Upcoming Events
-                </Badge>
-            </div>
+    const calendarData = [
+        ...students.map(s => ({
+            id: s.id,
+            date: s.enrollmentDate,
+            type: 'enrollment' as const,
+            title: s.lead?.name || 'Unknown Student',
+            subtitle: s.course.code,
+            details: 'Student Joined'
+        })),
+        ...newLeads.map(l => ({
+            id: l.id,
+            date: l.createdAt,
+            type: 'new-lead' as const,
+            title: l.name,
+            subtitle: l.source,
+            details: 'New Lead'
+        })),
+        ...(demoLeads as any[]).map(l => ({
+            id: l.id,
+            date: l.updatedAt,
+            type: 'demo' as const,
+            title: `Demo Scheduled`,
+            subtitle: l.interestedCourse?.faculty?.name ? `with ${l.interestedCourse.faculty.name}` : 'Unassigned Faculty',
+            details: l.interestedCourse?.name || 'Unspecified Course'
+        })),
+        ...lostLeads.map(l => ({
+            id: l.id,
+            date: l.updatedAt,
+            type: 'lost' as const,
+            title: l.name,
+            subtitle: 'Lost Lead',
+            details: 'Marked as Lost'
+        })),
+        ...leadFollowUps.map(l => ({
+            id: l.id + '-followup-unique',
+            date: l.nextFollowUp!,
+            type: 'follow-up' as const,
+            title: l.name,
+            subtitle: l.status,
+            details: 'Follow-up Scheduled',
+            meta: {
+                phone: l.phone
+            }
+        })),
+        ...(feeFollowUps as any[])
+            .filter(l => (l.balance || 0) > 0)
+            .map(l => ({
+                id: l.id + '-feefollowup-unique',
+                date: l.nextFollowUp!,
+                type: 'follow-up' as const,
+                title: l.name,
+                subtitle: 'Fee Follow-up',
+                details: l.balance !== undefined
+                    ? `Due: ₹${l.balance}`
+                    : 'Follow-up Scheduled',
+                meta: {
+                    phone: l.phone,
+                    balance: l.balance,
+                    course: l.courseName
+                }
+            })),
+        ...(payments as any[])
+            .filter(p => new Date(p.date) <= new Date()) // Hide future-dated payments
+            .map(p => {
+                const totalPaid = p.student.payments.reduce((acc: number, curr: any) => acc + curr.amount, 0)
+                const fullyPaid = totalPaid >= p.student.totalFee
+                return {
+                    id: p.id,
+                    date: p.date,
+                    type: 'payment' as const,
+                    title: `₹${p.amount} Received`,
+                    subtitle: p.student.lead.name,
+                    details: `Payment (${p.method})`,
+                    meta: {
+                        isFullyPaid: fullyPaid
+                    }
+                }
+            }),
+        ...(tests as any[]).map(t => ({
+            id: t.id,
+            date: t.date,
+            type: 'test' as const,
+            title: `Test: ${t.title}`,
+            subtitle: t.batch.name,
+            details: `${t.totalMarks} Marks • ${t.duration || 'No duration'}`
+        })),
+        ...(batches as any[]).map(b => ({
+            id: b.id,
+            date: b.startDate || b.createdAt, // Fallback to createdAt if startDate missing
+            type: 'batch' as const,
+            title: `Batch: ${b.name}`,
+            subtitle: b.course.code,
+            details: 'Batch Start Date'
+        })),
+        ...(batchSessions as any[]).map(bs => ({
+            id: bs.id,
+            date: bs.date,
+            type: 'batch-session' as const, // New type for completed sessions
+            title: `Class Completed`,
+            subtitle: bs.batch.name,
+            details: 'Meeting Recorded'
+        }))
+    ]
 
-            {/* Stats Cards */}
-            <div className="grid gap-6 md:grid-cols-3">
-                <Card className="shadow-lg">
-                    <CardHeader className="flex flex-row items-center justify-between pb-2">
-                        <CardTitle className="text-sm font-medium">Today's Events</CardTitle>
-                        <CalendarIcon className="h-4 w-4 text-muted-foreground" />
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-2xl font-bold">2</div>
-                        <p className="text-xs text-muted-foreground mt-1">
-                            Scheduled for today
-                        </p>
-                    </CardContent>
-                </Card>
-
-                <Card className="shadow-lg">
-                    <CardHeader className="flex flex-row items-center justify-between pb-2">
-                        <CardTitle className="text-sm font-medium">This Week</CardTitle>
-                        <Clock className="h-4 w-4 text-muted-foreground" />
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-2xl font-bold">{upcomingEvents.length}</div>
-                        <p className="text-xs text-muted-foreground mt-1">
-                            Events scheduled
-                        </p>
-                    </CardContent>
-                </Card>
-
-                <Card className="shadow-lg">
-                    <CardHeader className="flex flex-row items-center justify-between pb-2">
-                        <CardTitle className="text-sm font-medium">Total Attendees</CardTitle>
-                        <Users className="h-4 w-4 text-muted-foreground" />
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-2xl font-bold">
-                            {upcomingEvents.reduce((sum, e) => sum + e.attendees, 0)}
-                        </div>
-                        <p className="text-xs text-muted-foreground mt-1">
-                            Expected participants
-                        </p>
-                    </CardContent>
-                </Card>
-            </div>
-
-            {/* Upcoming Events */}
-            <Card className="shadow-xl">
-                <CardHeader className="border-b">
-                    <CardTitle>Upcoming Events</CardTitle>
-                </CardHeader>
-                <CardContent className="p-6">
-                    <div className="space-y-4">
-                        {upcomingEvents.map((event) => (
-                            <div
-                                key={event.id}
-                                className="flex items-start gap-4 p-4 rounded-lg border border-gray-200 hover:bg-gray-50 transition-colors"
-                            >
-                                <div className="flex-shrink-0">
-                                    <div className="w-16 h-16 bg-gradient-to-br from-blue-500 to-purple-600 rounded-lg flex flex-col items-center justify-center text-white">
-                                        <div className="text-xs font-medium">
-                                            {new Date(event.date).toLocaleDateString('en-US', { month: 'short' })}
-                                        </div>
-                                        <div className="text-2xl font-bold">
-                                            {new Date(event.date).getDate()}
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <div className="flex-1">
-                                    <div className="flex items-start justify-between">
-                                        <div>
-                                            <h3 className="font-semibold text-lg">{event.title}</h3>
-                                            <div className="flex items-center gap-4 mt-2 text-sm text-gray-600">
-                                                <div className="flex items-center gap-1">
-                                                    <Clock className="w-4 h-4" />
-                                                    {event.time}
-                                                </div>
-                                                <div className="flex items-center gap-1">
-                                                    <Users className="w-4 h-4" />
-                                                    {event.attendees} attendees
-                                                </div>
-                                            </div>
-                                            <p className="text-sm text-gray-500 mt-1">
-                                                Assigned to: {event.counselor}
-                                            </p>
-                                        </div>
-                                        <Badge className={getEventTypeColor(event.type)}>
-                                            {event.type}
-                                        </Badge>
-                                    </div>
-                                </div>
-                            </div>
-                        ))}
-                    </div>
-                </CardContent>
-            </Card>
-
-            {/* Note */}
-            <Card className="bg-blue-50 border-blue-200">
-                <CardContent className="p-4">
-                    <p className="text-sm text-blue-900">
-                        💡 <strong>Coming Soon:</strong> Full calendar integration with Google Calendar, event creation, and automated reminders will be available in the next update.
-                    </p>
-                </CardContent>
-            </Card>
-        </div>
-    )
+    return <CalendarClient data={calendarData} />
 }
+

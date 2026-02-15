@@ -8,6 +8,10 @@ import { db } from "@/lib/db"
 import { Badge } from "@/components/ui/badge"
 import { SimpleBarChart, SimplePieChart, SimpleLineChart } from "@/components/dashboard/simple-charts"
 import { TimeFilterClient } from "@/components/dashboard/time-filter-client"
+import { AdminDashboard } from "@/components/dashboard/admin-dashboard"
+import { CounselorDashboard } from "@/components/dashboard/counselor-dashboard"
+import { FacultyDashboard } from "@/components/dashboard/faculty-dashboard"
+import { FeeMarketingDashboard } from "@/components/dashboard/feemarketing-dashboard"
 
 export default async function DashboardPage({
     searchParams,
@@ -29,18 +33,52 @@ export default async function DashboardPage({
 
     // Admin-specific data
     let recentLeads: any[] = []
+    let recentStudents: any[] = [] // New for Faculty
     let topCounselors: any[] = []
     let courseStats: any[] = []
 
-    if (isAdmin) {
+    if (role === Role.FACULTY) {
+        recentStudents = await db.student.findMany({
+            where: { facultyId: session.user.id },
+            take: 5,
+            orderBy: { enrollmentDate: 'desc' },
+            include: {
+                lead: { select: { name: true } },
+                course: { select: { name: true, code: true } }
+            }
+        })
+    }
+
+    let recentPayments: any[] = []
+    if (role === 'FEEMARKETING') {
+        recentPayments = await db.payment.findMany({
+            take: 5,
+            orderBy: { date: 'desc' },
+            include: {
+                student: {
+                    include: {
+                        lead: { select: { name: true } },
+                        course: { select: { code: true } }
+                    }
+                }
+            }
+        })
+    }
+
+    if (isAdmin || role === 'COUNSELOR') {
         // Recent leads (last 5)
+        // For Counselor, filter by their ID
+        const whereClause = role === 'COUNSELOR' ? { counselorId: session.user.id } : {}
+
         recentLeads = await db.lead.findMany({
+            where: whereClause,
             take: 5,
             orderBy: { createdAt: 'desc' },
             include: {
                 interestedCourse: true,
             },
         })
+
 
         // Top counselors by conversion rate
         const counselors = await db.user.findMany({
@@ -65,6 +103,7 @@ export default async function DashboardPage({
                 name: c.name,
                 totalLeads: c._count.leads,
                 conversions: c.leads.filter((l) => l.status === LeadStatus.STUDENT).length,
+                lost: c.leads.filter((l) => l.status === LeadStatus.LOST).length,
                 rate: c._count.leads > 0 ? Math.round((c.leads.filter((l) => l.status === LeadStatus.STUDENT).length / c._count.leads) * 100) : 0,
             }))
             .sort((a, b) => b.rate - a.rate)
@@ -81,7 +120,7 @@ export default async function DashboardPage({
                 leads: {
                     where: {
                         status: {
-                            in: ['NEW', 'CONTACTED', 'DEMO'],
+                            in: [LeadStatus.NEW, LeadStatus.CONTACTED, LeadStatus.DEMO],
                         },
                     },
                     select: { id: true },
@@ -122,7 +161,8 @@ export default async function DashboardPage({
     }
 
     // Prepare chart data
-    const leadStatusData = isAdmin ? [
+    const showCharts = isAdmin || role === 'FEEMARKETING' || role === 'COUNSELOR'
+    const leadStatusData = showCharts ? [
         { label: 'New', value: metrics.leadsByStatus.NEW || 0, color: '#3b82f6' },
         { label: 'Contacted', value: metrics.leadsByStatus.CONTACTED || 0, color: '#8b5cf6' },
         { label: 'Demo', value: metrics.leadsByStatus.DEMO || 0, color: '#10b981' },
@@ -138,259 +178,40 @@ export default async function DashboardPage({
                 <p className="text-blue-100">Here's what's happening with your business today.</p>
             </div>
 
-            {/* Admin Stats */}
+            {/* Admin Dashboard */}
             {isAdmin && (
-                <>
-                    {/* 7 Stat Cards */}
-                    <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
-                        <StatCard
-                            title="Total Leads"
-                            value={metrics.totalLeads}
-                            iconName="Users"
-                            gradientClass="stat-gradient-blue"
-                            delay={0}
-                        />
-                        <StatCard
-                            title="Total Lost"
-                            value={metrics.totalLost}
-                            iconName="UserX"
-                            gradientClass="stat-gradient-red"
-                            delay={0.1}
-                        />
-                        <StatCard
-                            title="Total Students"
-                            value={metrics.totalStudents}
-                            iconName="GraduationCap"
-                            gradientClass="stat-gradient-green"
-                            delay={0.2}
-                        />
-                        <StatCard
-                            title="Total Users"
-                            value={metrics.totalUsers || 0}
-                            iconName="UserCheck"
-                            gradientClass="stat-gradient-purple"
-                            delay={0.3}
-                        />
-                    </div>
-
-                    <div className="grid gap-6 md:grid-cols-3">
-                        <StatCard
-                            title="Total Courses"
-                            value={metrics.totalCourses || 0}
-                            iconName="BookOpen"
-                            gradientClass="stat-gradient-indigo"
-                            delay={0.4}
-                        />
-                        <StatCard
-                            title="Conversion Rate"
-                            value={`${metrics.conversionRate}%`}
-                            iconName="TrendingUp"
-                            gradientClass="stat-gradient-cyan"
-                            delay={0.5}
-                        />
-                        <StatCard
-                            title="Total Revenue"
-                            value={`₹${(metrics.revenue.total / 100000).toFixed(1)}L`}
-                            iconName="DollarSign"
-                            gradientClass="stat-gradient-orange"
-                            delay={0.6}
-                        />
-                    </div>
-
-                    {/* Time Filter */}
-                    <div className="flex justify-between items-center">
-                        <div>
-                            <h2 className="text-2xl font-bold">Analytics</h2>
-                            <p className="text-sm text-muted-foreground mt-1">
-                                Showing data for: <span className="font-semibold text-primary capitalize">{timeRange}</span>
-                            </p>
-                        </div>
-                        <TimeFilterClient currentRange={timeRange} />
-                    </div>
-
-                    {/* Analytics Charts */}
-                    <div className="grid gap-6 md:grid-cols-3">
-                        <SimplePieChart
-                            data={leadStatusData}
-                            title="Lead Status Distribution"
-                        />
-                        {metrics.leadsBySource && (
-                            <SimpleBarChart
-                                data={metrics.leadsBySource.map((s) => ({
-                                    label: s.source,
-                                    value: s.count
-                                }))}
-                                title="Lead Source Performance"
-                                valueLabel="leads"
-                            />
-                        )}
-                        {metrics.monthlyTrends && metrics.monthlyTrends.length > 0 && (
-                            <SimpleLineChart
-                                data={metrics.monthlyTrends.map(t => ({
-                                    label: t.month,
-                                    value1: t.leads,
-                                    value2: t.students
-                                }))}
-                                title="Monthly Trends"
-                                label1="Leads"
-                                label2="Students"
-                            />
-                        )}
-                    </div>
-
-                    {/* Course Performance */}
-                    <Card className="shadow-xl">
-                        <CardHeader className="border-b">
-                            <div className="flex items-center gap-2">
-                                <div className="p-2 bg-gradient-to-br from-purple-500 to-pink-600 rounded-lg">
-                                    <span className="text-white text-xl">📚</span>
-                                </div>
-                                <CardTitle className="text-xl">Course Performance</CardTitle>
-                            </div>
-                        </CardHeader>
-                        <CardContent className="p-0">
-                            <div className="overflow-x-auto">
-                                <table className="w-full">
-                                    <thead className="bg-gray-50">
-                                        <tr>
-                                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                                Course
-                                            </th>
-                                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                                Code
-                                            </th>
-                                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                                Active Interest
-                                            </th>
-                                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                                Enrolled
-                                            </th>
-                                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                                Conversion
-                                            </th>
-                                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                                Revenue
-                                            </th>
-                                        </tr>
-                                    </thead>
-                                    <tbody className="bg-white divide-y divide-gray-200">
-                                        {courseStats.map((course, idx) => (
-                                            <tr key={idx} className="hover:bg-gray-50 transition-colors">
-                                                <td className="px-6 py-4 whitespace-nowrap">
-                                                    <div className="text-sm font-medium text-gray-900">
-                                                        {course.name}
-                                                    </div>
-                                                </td>
-                                                <td className="px-6 py-4 whitespace-nowrap">
-                                                    <Badge variant="outline">
-                                                        {course.code}
-                                                    </Badge>
-                                                </td>
-                                                <td className="px-6 py-4 whitespace-nowrap">
-                                                    <div className="text-sm text-gray-900">
-                                                        {course.activeInterest}
-                                                    </div>
-                                                </td>
-                                                <td className="px-6 py-4 whitespace-nowrap">
-                                                    <div className="text-sm font-medium text-green-600">
-                                                        {course.enrolled}
-                                                    </div>
-                                                </td>
-                                                <td className="px-6 py-4 whitespace-nowrap">
-                                                    <div className="text-sm text-gray-900">
-                                                        {course.conversionRate}%
-                                                    </div>
-                                                </td>
-                                                <td className="px-6 py-4 whitespace-nowrap">
-                                                    <div className="text-sm font-medium text-gray-900">
-                                                        ₹{(course.revenue / 1000).toFixed(1)}K
-                                                    </div>
-                                                </td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                            </div>
-                        </CardContent>
-                    </Card>
-
-                    {/* Recent Leads & Top Counselors */}
-                    <div className="grid gap-6 md:grid-cols-2">
-                        {/* Recent Leads */}
-                        <Card className="shadow-xl">
-                            <CardHeader className="border-b">
-                                <CardTitle>Recent Leads</CardTitle>
-                            </CardHeader>
-                            <CardContent className="p-6">
-                                <div className="space-y-4">
-                                    {recentLeads.map((lead) => (
-                                        <div key={lead.id} className="flex items-center justify-between p-3 rounded-lg bg-gray-50">
-                                            <div>
-                                                <p className="font-medium">{lead.name}</p>
-                                                <p className="text-sm text-gray-500">
-                                                    {lead.interestedCourse?.name || 'No course'}
-                                                </p>
-                                            </div>
-                                            <Badge>
-                                                {lead.status}
-                                            </Badge>
-                                        </div>
-                                    ))}
-                                </div>
-                            </CardContent>
-                        </Card>
-
-                        {/* Top Counselors */}
-                        <Card className="shadow-xl">
-                            <CardHeader className="border-b">
-                                <CardTitle>Top Counselors</CardTitle>
-                            </CardHeader>
-                            <CardContent className="p-6">
-                                <div className="space-y-4">
-                                    {topCounselors.map((counselor, idx) => (
-                                        <div key={idx} className="flex items-center justify-between">
-                                            <div>
-                                                <p className="font-medium">{counselor.name}</p>
-                                                <p className="text-sm text-gray-500">
-                                                    {counselor.conversions}/{counselor.totalLeads} converted
-                                                </p>
-                                            </div>
-                                            <div className="text-right">
-                                                <p className="text-2xl font-bold text-green-600">
-                                                    {counselor.rate}%
-                                                </p>
-                                            </div>
-                                        </div>
-                                    ))}
-                                </div>
-                            </CardContent>
-                        </Card>
-                    </div>
-                </>
+                <AdminDashboard
+                    metrics={metrics}
+                    recentLeads={recentLeads}
+                    topCounselors={topCounselors}
+                    courseStats={courseStats}
+                />
             )}
 
-            {/* Non-Admin View */}
-            {!isAdmin && (
-                <div className="grid gap-6 md:grid-cols-3">
-                    <StatCard
-                        title="My Leads"
-                        value={metrics.totalLeads}
-                        iconName="Users"
-                        gradientClass="stat-gradient-blue"
-                    />
-                    <StatCard
-                        title="Converted"
-                        value={metrics.totalStudents}
-                        iconName="GraduationCap"
-                        gradientClass="stat-gradient-green"
-                    />
-                    <StatCard
-                        title="Conversion Rate"
-                        value={`${metrics.conversionRate}%`}
-                        iconName="TrendingUp"
-                        gradientClass="stat-gradient-cyan"
-                    />
-                </div>
+            {/* Counselor Dashboard */}
+            {role === 'COUNSELOR' && (
+                <CounselorDashboard
+                    metrics={metrics}
+                    recentLeads={recentLeads}
+                    courseStats={courseStats}
+                />
+            )}
+
+            {/* Fee/Marketing Stats */}
+            {role === 'FEEMARKETING' && (
+                <FeeMarketingDashboard
+                    metrics={metrics}
+                    recentPayments={recentPayments}
+                    timeRange={timeRange}
+                />
+            )}
+
+            {/* Faculty Dashboard */}
+            {role === 'FACULTY' && (
+                <FacultyDashboard
+                    metrics={metrics}
+                    recentStudents={recentStudents}
+                />
             )}
         </div>
     )

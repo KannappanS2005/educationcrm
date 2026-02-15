@@ -3,7 +3,7 @@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Badge } from "@/components/ui/badge"
 import { Lead, LeadStatus } from "@prisma/client"
-import { Mail, Phone, BookOpen, MapPin, Calendar, User, Clock } from "lucide-react"
+import { Mail, Phone, BookOpen, MapPin, Calendar, User, Clock, FileText, UserPlus, RefreshCw } from "lucide-react"
 
 interface LeadDetailsDialogProps {
     open: boolean
@@ -13,9 +13,10 @@ interface LeadDetailsDialogProps {
         counselor?: { name: string } | null
         activities?: { type: string; content: string; createdAt: Date }[]
     }) | null
+    onEdit?: () => void
 }
 
-export function LeadDetailsDialog({ open, onOpenChange, lead }: LeadDetailsDialogProps) {
+export function LeadDetailsDialog({ open, onOpenChange, lead, onEdit }: LeadDetailsDialogProps) {
     if (!lead) return null
 
     const getStatusColor = (status: LeadStatus) => {
@@ -159,42 +160,59 @@ export function LeadDetailsDialog({ open, onOpenChange, lead }: LeadDetailsDialo
                             <h3 className="font-semibold text-lg text-gray-900 mb-4">
                                 Activity History
                             </h3>
-                            <div className="space-y-3">
-                                {lead.activities.slice(0, 5).map((activity, index) => (
-                                    <div key={index} className="flex gap-3 pb-3 border-b last:border-b-0">
-                                        <div className="w-2 h-2 bg-primary rounded-full mt-2 flex-shrink-0"></div>
-                                        <div className="flex-1">
-                                            <p className="text-gray-900 font-medium">{activity.content}</p>
-                                            <p className="text-xs text-gray-500 mt-1">
-                                                {new Date(activity.createdAt).toLocaleDateString('en-US', {
-                                                    month: 'short',
-                                                    day: 'numeric',
-                                                    year: 'numeric',
-                                                    hour: '2-digit',
-                                                    minute: '2-digit'
-                                                })}
-                                            </p>
+                            <div className="space-y-4">
+                                {lead.activities.slice(0, 5).map((activity, index) => {
+                                    const getActivityDetails = (content: string, type: string) => {
+                                        let icon = <FileText className="w-4 h-4 text-gray-500" />
+                                        let formattedContent = content
+                                        let bg = "bg-gray-100"
+
+                                        if (type === 'CALL') {
+                                            icon = <Phone className="w-4 h-4 text-blue-600" />
+                                            bg = "bg-blue-100"
+                                        } else if (type === 'EMAIL') {
+                                            icon = <Mail className="w-4 h-4 text-yellow-600" />
+                                            bg = "bg-yellow-100"
+                                        } else if (content.includes("Counselor assigned via bulk action")) {
+                                            icon = <UserPlus className="w-4 h-4 text-purple-600" />
+                                            formattedContent = "Counselor Assigned (Bulk Action)"
+                                            bg = "bg-purple-100"
+                                        } else if (content.includes("Status updated")) {
+                                            icon = <RefreshCw className="w-4 h-4 text-green-600" />
+                                            bg = "bg-green-100"
+                                        }
+
+                                        return { icon, formattedContent, bg }
+                                    }
+
+                                    const { icon, formattedContent, bg } = getActivityDetails(activity.content, activity.type)
+
+                                    return (
+                                        <div key={index} className="flex gap-3 items-start">
+                                            <div className={`mt-0.5 p-1.5 rounded-full flex-shrink-0 ${bg}`}>
+                                                {icon}
+                                            </div>
+                                            <div className="flex-1 min-w-0">
+                                                <p className="text-sm font-medium text-gray-900 truncate" title={formattedContent}>
+                                                    {formattedContent}
+                                                </p>
+                                                <p className="text-xs text-gray-500 mt-0.5">
+                                                    {new Date(activity.createdAt).toLocaleDateString('en-US', {
+                                                        month: 'short',
+                                                        day: 'numeric',
+                                                        hour: '2-digit',
+                                                        minute: '2-digit'
+                                                    })}
+                                                </p>
+                                            </div>
                                         </div>
-                                    </div>
-                                ))}
+                                    )
+                                })}
                             </div>
                         </div>
                     )}
 
-                    {/* Action Buttons */}
-                    <div className="flex gap-3 pt-4 border-t">
-                        <button
-                            onClick={() => onOpenChange(false)}
-                            className="flex-1 px-6 py-3 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors font-medium"
-                        >
-                            Close
-                        </button>
-                        <button
-                            className="flex-1 px-6 py-3 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors font-medium"
-                        >
-                            Edit Lead
-                        </button>
-                    </div>
+
                 </div>
             </DialogContent>
         </Dialog>

@@ -6,6 +6,186 @@ datasource db {
   provider = "postgresql"
 }
 
+model User {
+  id                String         @id @default(cuid())
+  username          String         @unique
+  name              String?
+  email             String         @unique
+  passwordHash      String
+  image             String?
+  bio               String?
+  preferences       Json?
+  role              Role           @default(COUNSELOR)
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+  lastLoginAt       DateTime? // Track last login time
+  courses           Course[]       @relation("FacultyCourses")
+  leads             Lead[]         @relation("AssignedCounselor")
+  studentsAssigned  Student[]      @relation("AssignedFaculty")
+  activitiesCreated LeadActivity[] @relation("ActivityCreator")
+  paymentsReceived  Payment[]
+  notes             Note[]
+  sentMessages      Message[]      @relation("SentMessages")
+  receivedMessages  Message[]      @relation("ReceivedMessages")
+  attendanceMarked  Attendance[]
+  batchesAssigned   Batch[]        @relation("BatchFaculty")
+  feeMarketerStudents Student[]    @relation("FeeMarketerAssigned")
+}
+
+model Message {
+  id            String   @id @default(cuid())
+  content       String
+  attachmentUrl String?
+  attachmentType String? // 'PDF', 'IMAGE', etc.
+  createdAt     DateTime @default(now())
+  read          Boolean  @default(false)
+  
+  senderId      String
+  sender        User     @relation("SentMessages", fields: [senderId], references: [id])
+  
+  receiverId    String
+  receiver      User     @relation("ReceivedMessages", fields: [receiverId], references: [id])
+}
+
+model Note {
+  id        String   @id @default(cuid())
+  title     String
+  content   String
+  category  String   @default("General")
+  priority  String   @default("MEDIUM")
+  dueDate   DateTime?
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Course {
+  id          String    @id @default(cuid())
+  name        String
+  code        String    @unique
+  fees        Float
+  duration    String?    // e.g. "6 months"
+  description String?
+  facultyId   String?
+  faculty     User?     @relation("FacultyCourses", fields: [facultyId], references: [id])
+  batches     Batch[]
+  leads       Lead[]    @relation("InterestedCourse")
+  students    Student[]
+  attendance  Attendance[]
+}
+
+model Lead {
+  id                 String         @id @default(cuid())
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+  name               String
+  email              String?
+  phone              String         @unique
+  source             String         @default("Manual")
+  status             LeadStatus     @default(NEW)
+  nextFollowUp       DateTime?
+  joinedAt           DateTime?
+  counselorId        String?
+  interestedCourseId String?
+  demoBatchId        String?
+  demoBatch          Batch?         @relation("DemoBatch", fields: [demoBatchId], references: [id])
+  counselor          User?          @relation("AssignedCounselor", fields: [counselorId], references: [id])
+  interestedCourse   Course?        @relation("InterestedCourse", fields: [interestedCourseId], references: [id])
+  activities         LeadActivity[]
+  student            Student?
+  attendance         Attendance[]
+  testResults        TestResult[]
+}
+
+model LeadActivity {
+  id        String   @id @default(cuid())
+  leadId    String
+  type      String
+  content   String
+  timestamp DateTime @default(now())
+  creatorId String?
+  creator   User?    @relation("ActivityCreator", fields: [creatorId], references: [id])
+  lead      Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+}
+
+model Student {
+  id             String    @id @default(cuid())
+  createdAt      DateTime  @default(now())
+  enrollmentDate DateTime  @default(now())
+  leadId         String    @unique
+  courseId       String
+  facultyId      String?
+  batchId        String?
+  totalFee       Float
+  nextPaymentDate DateTime?
+  payments       Payment[]
+  course         Course    @relation(fields: [courseId], references: [id])
+  batch          Batch?    @relation(fields: [batchId], references: [id])
+  lead           Lead      @relation(fields: [leadId], references: [id])
+  faculty        User?     @relation("AssignedFaculty", fields: [facultyId], references: [id])
+  feeMarketerId  String?
+  feeMarketer    User?     @relation("FeeMarketerAssigned", fields: [feeMarketerId], references: [id])
+  attendance     Attendance[]
+  testResults    TestResult[]
+  handedOver     Boolean   @default(false)
+}
+
+enum BatchType {
+  REGULAR
+  DEMO
+}
+
+model Batch {
+  id        String    @id @default(cuid())
+  name      String
+  type      BatchType @default(REGULAR)
+  startDate DateTime?
+  courseId  String
+  course    Course    @relation(fields: [courseId], references: [id])
+  students  Student[]
+  leads     Lead[]    @relation("DemoBatch")
+  attendance Attendance[]
+  tests      Test[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  facultyId String?
+  faculty   User?     @relation("BatchFaculty", fields: [facultyId], references: [id])
+  status    BatchStatus @default(ACTIVE)
+  lastSession DateTime?
+  sessions    BatchSession[]
+}
+
+enum BatchStatus {
+  ACTIVE
+  COMPLETED
+  ARCHIVED
+}
+
+model BatchSession {
+  id        String   @id @default(cuid())
+  batchId   String
+  batch     Batch    @relation(fields: [batchId], references: [id])
+  date      DateTime @default(now())
+  topic     String?
+  notes     String?
+  createdAt DateTime @default(now())
+}
+
+
+model Payment {
+  id           String        @id @default(cuid())
+  amount       Float
+  date         DateTime      @default(now())
+  method       PaymentMethod @default(CASH)
+  remarks      String?
+  studentId    String
+  receivedById String
+  receivedBy   User          @relation(fields: [receivedById], references: [id])
+  student      Student       @relation(fields: [studentId], references: [id])
+}
+
 enum Role {
   ADMIN
   COUNSELOR
@@ -29,100 +209,104 @@ enum PaymentMethod {
   OTHER
 }
 
-model User {
-  id            String    @id @default(cuid())
-  username      String    
-  name          String?
-  email         String    @unique
-  passwordHash  String
-  role          Role      @default(COUNSELOR)
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
-
-  // Relations
-  leads         Lead[]    @relation("AssignedCounselor")
-  courses       Course[]  @relation("FacultyCourses")
-  students      Student[] @relation("FacultyStudents")
-  paymentsReceived Payment[]
+model Poster {
+  id        String   @id @default(cuid())
+  name      String
+  type      String   // 'portrait' | 'landscape'
+  imageData String   // Base64 string
+  createdAt DateTime @default(now())
+  updatedAt DateTime? @updatedAt
 }
 
-model Course {
-  id          String    @id @default(cuid())
-  name        String
-  code        String    @unique
-  fees        Float
-  description String?
+model ReportLog {
+  id        String   @id @default(cuid())
+  name      String   // e.g. "Monthly Fee Report - Jan 2026"
+  type      String   // e.g. "fee_collection"
+  params    Json     // Store filters like { month: "2026-01", status: "paid" }
+  createdAt DateTime @default(now())
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+  EXCUSED
+}
+
+model Attendance {
+  id        String           @id @default(cuid())
+  date      DateTime
+  status    AttendanceStatus
   
-  // Relations
-  facultyId   String?
-  faculty     User?     @relation("FacultyCourses", fields: [facultyId], references: [id])
-  students    Student[]
-  leads       Lead[]    @relation("InterestedCourse")
+  studentId String?
+  student   Student?         @relation(fields: [studentId], references: [id])
+  
+  leadId    String?
+  lead      Lead?            @relation(fields: [leadId], references: [id])
+  
+  batchId   String
+  batch     Batch            @relation(fields: [batchId], references: [id])
+  
+  courseId  String
+  course    Course           @relation(fields: [courseId], references: [id])
+  
+  markedById String
+  markedBy   User            @relation(fields: [markedById], references: [id])
+  
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+
+  @@unique([studentId, date, batchId])
+  @@unique([leadId, date, batchId])
 }
 
-model Lead {
+enum TestStatus {
+  DRAFT
+  PUBLISHED
+  COMPLETED
+}
+
+model Test {
   id          String      @id @default(cuid())
+  title       String
+  date        DateTime
+  totalMarks  Int
+  duration    String?     // e.g. "60 mins"
+  
+  link        String?     // Google Form link
+  imageUrls   String[]    // Question paper images (stored as JSON array or similar if not supported native, but Prism postgres supports String[])
+  
+  description String?
+
+  status      TestStatus  @default(DRAFT)
+
+  batchId     String
+  batch       Batch       @relation(fields: [batchId], references: [id])
+  
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt
   
-  name        String
-  email       String?
-  phone       String      @unique // Main deduplication key
-  source      String      @default("Manual")
-  status      LeadStatus  @default(NEW)
-  
-  joinedAt    DateTime?   // For imported leads status tracking or generic "joined" date
-
-  // Relations
-  counselorId String?
-  counselor   User?       @relation("AssignedCounselor", fields: [counselorId], references: [id])
-  
-  interestedCourseId String?
-  interestedCourse   Course? @relation("InterestedCourse", fields: [interestedCourseId], references: [id])
-
-  student     Student?
-  activities  LeadActivity[]
+  results     TestResult[]
 }
 
-model LeadActivity {
-  id          String   @id @default(cuid())
-  leadId      String
-  lead        Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
-  type        String   // STATUS_CHANGE, COMMENT, SYNC_LOG, CALL
-  content     String
-  timestamp   DateTime @default(now())
+model TestResult {
+  id            String   @id @default(cuid())
+  marksObtained Float
   
-  // Optional metadata
-  creatorId   String?
+  studentId     String?
+  student       Student? @relation(fields: [studentId], references: [id])
+
+  leadId        String?
+  lead          Lead?    @relation(fields: [leadId], references: [id])
+  
+  testId        String
+  test          Test     @relation(fields: [testId], references: [id], onDelete: Cascade)
+  
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([testId, studentId])
+  @@unique([testId, leadId])
 }
 
-model Student {
-  id             String    @id @default(cuid())
-  enrollmentDate DateTime  @default(now())
-  
-  leadId         String    @unique
-  lead           Lead      @relation(fields: [leadId], references: [id])
-  
-  courseId       String
-  course         Course    @relation(fields: [courseId], references: [id])
-  
-  facultyId      String?
-  faculty        User?     @relation("FacultyStudents", fields: [facultyId], references: [id])
-  
-  totalFee       Float
-  payments       Payment[]
-}
-
-model Payment {
-  id          String        @id @default(cuid())
-  amount      Float
-  date        DateTime      @default(now())
-  method      PaymentMethod @default(CASH)
-  remarks     String?
-  
-  studentId   String
-  student     Student       @relation(fields: [studentId], references: [id])
-  
-  receivedById String
-  receivedBy   User         @relation(fields: [receivedById], references: [id])
-}
